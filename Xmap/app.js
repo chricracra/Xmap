@@ -94,6 +94,77 @@ function handleTextInput() {
     processText(text);
 }
 
+function splitTextByTitles(fullText, titles) {
+    if (!titles || titles.length === 0) {
+        return chunkLargeText(fullText);
+    }
+    
+    let chapters = [];
+    let currentIndex = 0;
+    
+    for (let i = 0; i < titles.length; i++) {
+        const title = titles[i];
+        // Trova la posizione del titolo partendo dalla posizione corrente
+        // Usiamo un match case-insensitive semplice
+        const titleIdx = fullText.toLowerCase().indexOf(title.toLowerCase(), currentIndex);
+        
+        if (titleIdx === -1) {
+            // Se non lo trova, proseguiamo al prossimo
+            continue;
+        }
+        
+        // Se c'è un capitolo precedente in sospeso, chiudilo
+        if (i > 0 && chapters.length > 0) {
+            chapters[chapters.length - 1].content = fullText.substring(currentIndex, titleIdx).trim();
+        } else if (titleIdx > 100) {
+            // Se c'è tanto testo prima del primissimo titolo, salviamolo come Introduzione
+            chapters.push({
+                title: "Introduzione",
+                content: fullText.substring(0, titleIdx).trim()
+            });
+        }
+        
+        chapters.push({
+            title: title,
+            content: "" // verrà riempito alla prossima iterazione o alla fine
+        });
+        
+        currentIndex = titleIdx + title.length;
+    }
+    
+    // Riempi il contenuto dell'ultimo capitolo
+    if (chapters.length > 0 && currentIndex < fullText.length) {
+        chapters[chapters.length - 1].content = fullText.substring(currentIndex).trim();
+    }
+    
+    // Pulisci capitoli vuoti e splitta quelli immensi
+    let finalChapters = [];
+    for (const ch of chapters) {
+        if (ch.content.length > 50) {
+            if (ch.content.length > 8000) {
+                finalChapters.push(...chunkLargeText(ch.content, ch.title));
+            } else {
+                finalChapters.push(ch);
+            }
+        }
+    }
+    
+    if (finalChapters.length === 0) return chunkLargeText(fullText);
+    return finalChapters;
+}
+
+function chunkLargeText(text, baseTitle = "Sezione") {
+    const chunkSize = 6000;
+    const subChapters = [];
+    for (let i = 0; i < text.length; i += chunkSize) {
+        subChapters.push({
+            title: `${baseTitle} ${Math.floor(i / chunkSize) + 1}`,
+            content: text.substring(i, i + chunkSize)
+        });
+    }
+    return subChapters;
+}
+
 // =====================================================
 // PDF EXTRACTION
 // =====================================================
@@ -106,7 +177,7 @@ async function extractTextFromPDF(file) {
     let fullText = '';
 
     for (let i = 1; i <= pdf.numPages; i++) {
-        setStatus(`Pagina ${i}/${pdf.numPages}...`, Math.round((i / pdf.numPages) * 15));
+        setStatus(`Lettura Pagina ${i}/${pdf.numPages}...`, Math.round((i / pdf.numPages) * 15));
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
         fullText += content.items.map(item => item.str).join(' ') + '\n';
@@ -126,26 +197,55 @@ async function processText(text) {
     generateBtn.disabled = true;
 
     try {
-        setStatus(`Invio testo a Gemini AI (${currentMode === 'tecnico' ? '🔬 Tecnico' : '📚 Letterario'})...`, 15);
-        await new Promise(r => setTimeout(r, 50));
-
-        let topics = [];
-
+        // --- STEP 1: RICONOSCIMENTO CAPITOLI CON AI ---
+        setStatus(`Fase 1/2: L'AI sta leggendo e deducendo i capitoli dal testo...`, 15);
+        let extractedTitles = [];
         try {
-            topics = await generateWithAI(text, currentMode);
-            setStatus('Analisi AI completata!', 45);
-        } catch (e) {
-            console.error("Errore AI:", e);
-            showError(`Errore AI: ${e.message}. Riprova tra qualche secondo.`);
-            hideStatus();
-            generateBtn.disabled = false;
-            return;
+            extractedTitles = await extractChaptersWithAI(text);
+        } catch (err) {
+            console.warn("Estrazione AI fallita, procedo con chunking base", err);
         }
+        
+        // --- TAGLIO DEL TESTO ---
+        const chapters = splitTextByTitles(text, extractedTitles);
+        
+        // --- STEP 2: GENERAZIONE MAPPE A BLOCCHI ---
+        let allTopics = [];
+        const batchSize = 3;
+        
+        for (let i = 0; i < chapters.length; i += batchSize) {
+            const batch = chapters.slice(i, i + batchSize);
+            const startIdx = i + 1;
+            const endIdx = Math.min(i + batchSize, chapters.length);
+            
+            setStatus(`Analisi AI capitoli ${startIdx}-${endIdx} di ${chapters.length} (${currentMode === 'tecnico' ? '🔬' : '📚'})...`, 15 + Math.round((i / chapters.length) * 30));
+            
+            try {
+                const batchTopics = await generateWithAI(batch, currentMode);
+                allTopics.push(...batchTopics);
+            } catch (e) {
+                console.error("Errore AI batch:", e);
+                showError(`Errore AI durante capitoli ${startIdx}-${endIdx}: ${e.message}. Riprova tra qualche secondo.`);
+                if (allTopics.length === 0) {
+                    hideStatus();
+                    generateBtn.disabled = false;
+                    return;
+                }
+                break;
+            }
+            
+            if (i + batchSize < chapters.length) {
+                await new Promise(r => setTimeout(r, 4000)); // Rate limit mitigation
+            }
+        }
+
+        const topics = allTopics;
 
         setStatus('Generazione mappe mentali strutturate...', 55);
         await new Promise(r => setTimeout(r, 30));
 
         let totalConcepts = 0;
+
 
         // Render each map
         for (const [index, topic] of topics.entries()) {

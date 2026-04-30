@@ -22,25 +22,31 @@ function capitalize(str) {
 /** Build Mermaid mindmap code from topic data */
 function buildMindmap(title, clusters) {
     const cleanTitle = sanitizeNode(title);
-    let code = `mindmap\n  root(${cleanTitle})`;
+    let code = `flowchart LR\n  root["${cleanTitle}"]`;
 
     if (!clusters || clusters.length === 0) {
-        code += '\n    Nessun concetto estratto';
+        code += '\n  root --> no_data["Nessun concetto estratto"]';
         return code;
     }
 
+    let hubIndex = 0;
     for (const cluster of clusters.slice(0, 8)) {
         const hubName = sanitizeNode(capitalize(cluster.hub));
-        code += `\n    ${hubName}`;
+        const hubId = `hub_${hubIndex}`;
+        code += `\n  root --> ${hubId}["${hubName}"]`;
 
         if (Array.isArray(cluster.children)) {
+            let childIndex = 0;
             for (const child of cluster.children.slice(0, 6)) {
                 const childName = sanitizeNode(capitalize(child));
                 if (childName.toLowerCase() !== hubName.toLowerCase()) {
-                    code += `\n      ${childName}`;
+                    const childId = `child_${hubIndex}_${childIndex}`;
+                    code += `\n  ${hubId} --> ${childId}["${childName}"]`;
                 }
+                childIndex++;
             }
         }
+        hubIndex++;
     }
 
     return code;

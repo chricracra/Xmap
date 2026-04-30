@@ -893,6 +893,8 @@ body::before {
     opacity: 1 !important;
     transform: none !important;
     page-break-inside: avoid;
+    page-break-after: always;
+    break-after: page;
     margin-top: 20px;
 }
 
@@ -911,7 +913,27 @@ body::before {
 
 .print-mode .map-section-body {
     background: #ffffff !important;
-    padding: 28px;
+    padding: 0 !important;
+}
+
+.print-mode .map-section-body svg {
+    max-width: 100% !important;
+    max-height: 18cm !important; /* Perfect for landscape A4 height */
+    width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+    display: block;
+    margin: 0 auto;
+}
+
+.print-mode .map-section-body svg text {
+    fill: #000 !important;
+    font-family: 'Inter', sans-serif !important;
+}
+
+.print-mode .map-section-body svg path {
+    stroke: #333 !important;
+    stroke-width: 2px !important;
 }
 
 .print-mode .map-section-actions,
@@ -946,8 +968,10 @@ body::before {
         opacity: 1 !important;
         transform: none !important;
         page-break-inside: avoid;
-        margin-top: 16px;
+        page-break-after: always;
         break-inside: avoid;
+        break-after: page;
+        margin-top: 16px;
     }
 
     .map-section-header {
@@ -961,10 +985,27 @@ body::before {
 
     .map-section-body {
         background: #ffffff !important;
+        padding: 0 !important;
     }
 
     .map-section-body svg {
         max-width: 100% !important;
+        max-height: 18cm !important; /* Perfect for landscape A4 height */
+        width: 100% !important;
         height: auto !important;
+        object-fit: contain !important;
+        display: block;
+        margin: 0 auto;
+    }
+
+    /* Force black text and strong borders for better print readability */
+    .map-section-body svg text {
+        fill: #000 !important;
+        font-family: 'Inter', sans-serif !important;
+    }
+
+    .map-section-body svg path {
+        stroke: #333 !important;
+        stroke-width: 2px !important;
     }
 }

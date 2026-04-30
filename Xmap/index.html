@@ -10,7 +10,24 @@
     <link rel="stylesheet" href="styles.css">
     <script type="module">
         import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-        mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'base',
+            themeVariables: {
+                primaryColor: 'transparent',
+                primaryTextColor: '#c9d1d9',
+                primaryBorderColor: '#30363d',
+                lineColor: '#4b5563',
+                fontFamily: 'Inter, sans-serif',
+                fontSize: '14px'
+            },
+            flowchart: {
+                curve: 'basis',
+                nodeSpacing: 40,
+                rankSpacing: 50
+            },
+            securityLevel: 'loose'
+        });
         window.mermaid = mermaid;
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
@@ -48,17 +65,18 @@
             <div class="drop-zone-text">
                 Trascina qui il file oppure <strong>clicca per caricare</strong>
             </div>
-            <div class="drop-zone-hint">Supporta PDF e TXT</div>
+            <div class="drop-zone-hint">Supporta PDF e file di testo (TXT)</div>
         </div>
 
         <!-- Text Input -->
         <div class="text-input-section">
-            <div class="divider">oppure incolla il tuo testo</div>
-            <textarea class="text-area" id="textInput"
-                placeholder="Incolla qui i tuoi appunti o il testo da analizzare..." rows="5"></textarea>
+            <div class="divider">oppure incolla testo</div>
+            <textarea id="textInput" class="text-area"
+                placeholder="Incolla qui i tuoi appunti, riassunti o il testo da analizzare..."></textarea>
+
             <div class="btn-group">
-                <button class="btn btn-primary" id="generateBtn" onclick="handleTextInput()">
-                    ⚡ Genera Mappe
+                <button id="generateBtn" class="btn btn-primary" onclick="handleTextInput()">
+                    ✨ Genera Mappe
                 </button>
                 <button class="btn btn-secondary" onclick="clearAll()">
                     🗑️ Pulisci
@@ -66,21 +84,21 @@
             </div>
         </div>
 
-        <!-- Status -->
+        <!-- Status & Progress -->
         <div class="status-bar" id="statusBar">
-            <div class="status-text">
+            <div class="status-text" id="statusText">
                 <div class="spinner"></div>
-                <span id="statusText">Elaborazione...</span>
+                Elaborazione in corso...
             </div>
             <div class="progress-track">
                 <div class="progress-fill" id="progressFill"></div>
             </div>
         </div>
 
-        <!-- Error -->
+        <!-- Error Banner -->
         <div class="error-banner" id="errorBanner">
             <span>⚠️</span>
-            <span id="errorText"></span>
+            <span id="errorText">Si è verificato un errore durante l'elaborazione.</span>
         </div>
 
         <!-- Stats -->
@@ -91,35 +109,35 @@
             </div>
             <div class="stat-item">
                 <span class="stat-value" id="statTopics">0</span>
-                <span class="stat-label">Argomenti</span>
+                <span class="stat-label">Mappe generate</span>
             </div>
             <div class="stat-item">
                 <span class="stat-value" id="statKeywords">0</span>
-                <span class="stat-label">Concetti</span>
+                <span class="stat-label">Concetti estratti</span>
             </div>
             <div class="stat-item">
                 <span class="stat-value" id="statTime">0ms</span>
-                <span class="stat-label">Tempo</span>
+                <span class="stat-label">Tempo impiegato</span>
             </div>
         </div>
 
-        <!-- Output Maps -->
+        <!-- Output Maps Container -->
         <div id="output-container"></div>
 
-        <!-- Results Actions -->
+        <!-- Download Actions -->
         <div class="results-actions" id="resultsActions">
-            <p>🎉 Mappe generate con successo!</p>
+            <p>Le mappe sono state generate con successo.</p>
             <button class="btn btn-primary" onclick="downloadAllMaps()">
-                📥 Scarica Tutte (PDF)
+                📥 Esporta PDF (A4)
             </button>
         </div>
 
-        <div class="footer">
-            Xmap — Mappe concettuali intelligenti con AI
-        </div>
+        <footer class="footer">
+            Xmap Concept Studio — Elaborazione 100% locale delle logiche (con Gemini AI in Cloud)
+        </footer>
     </div>
 
-    <!-- Scripts (order matters: dependencies first) -->
+    <!-- Moduli JS dell'architettura multi-file -->
     <script src="ai.js"></script>
     <script src="renderer.js"></script>
     <script src="editor.js"></script>
