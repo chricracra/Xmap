@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xmap — Concept Map Studio</title>
+    <meta name="description" content="Genera mappe concettuali dettagliate da PDF e appunti con AI generativa">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+        window.mermaid = mermaid;
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        <header class="header">
+            <div class="header-badge">
+                <span class="dot"></span>
+                AI-Powered — Gemini 2.5 Flash Lite
+            </div>
+            <h1>Xmap</h1>
+            <p>Carica un PDF o incolla i tuoi appunti per generare mappe concettuali.
+                Analisi <em>intelligente</em> con AI generativa.</p>
+        </header>
+
+        <!-- Mode Selector -->
+        <div class="mode-selector" id="modeSelector">
+            <button class="mode-btn active" data-mode="tecnico">
+                <span class="mode-icon">🔬</span>
+                <span class="mode-label">Tecnico / Scientifico</span>
+            </button>
+            <button class="mode-btn" data-mode="letterario">
+                <span class="mode-icon">📚</span>
+                <span class="mode-label">Letterario / Umanistico</span>
+            </button>
+        </div>
+
+        <!-- File Upload -->
+        <input type="file" id="fileInput" accept=".pdf,.txt" style="display:none">
+        <div class="drop-zone" id="dropZone">
+            <span class="drop-zone-icon">📄</span>
+            <div class="drop-zone-text">
+                Trascina qui il file oppure <strong>clicca per caricare</strong>
+            </div>
+            <div class="drop-zone-hint">Supporta PDF e TXT</div>
+        </div>
+
+        <!-- Text Input -->
+        <div class="text-input-section">
+            <div class="divider">oppure incolla il tuo testo</div>
+            <textarea class="text-area" id="textInput"
+                placeholder="Incolla qui i tuoi appunti o il testo da analizzare..." rows="5"></textarea>
+            <div class="btn-group">
+                <button class="btn btn-primary" id="generateBtn" onclick="handleTextInput()">
+                    ⚡ Genera Mappe
+                </button>
+                <button class="btn btn-secondary" onclick="clearAll()">
+                    🗑️ Pulisci
+                </button>
+            </div>
+        </div>
+
+        <!-- Status -->
+        <div class="status-bar" id="statusBar">
+            <div class="status-text">
+                <div class="spinner"></div>
+                <span id="statusText">Elaborazione...</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+
+        <!-- Error -->
+        <div class="error-banner" id="errorBanner">
+            <span>⚠️</span>
+            <span id="errorText"></span>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-bar" id="statsBar">
+            <div class="stat-item">
+                <span class="stat-value" id="statWords">0</span>
+                <span class="stat-label">Parole</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="statTopics">0</span>
+                <span class="stat-label">Argomenti</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="statKeywords">0</span>
+                <span class="stat-label">Concetti</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="statTime">0ms</span>
+                <span class="stat-label">Tempo</span>
+            </div>
+        </div>
+
+        <!-- Output Maps -->
+        <div id="output-container"></div>
+
+        <!-- Results Actions -->
+        <div class="results-actions" id="resultsActions">
+            <p>🎉 Mappe generate con successo!</p>
+            <button class="btn btn-primary" onclick="downloadAllMaps()">
+                📥 Scarica Tutte (PDF)
+            </button>
+        </div>
+
+        <div class="footer">
+            Xmap — Mappe concettuali intelligenti con AI
+        </div>
+    </div>
+
+    <!-- Scripts (order matters: dependencies first) -->
+    <script src="ai.js"></script>
+    <script src="renderer.js"></script>
+    <script src="editor.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
