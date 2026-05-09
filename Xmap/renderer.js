@@ -5,13 +5,32 @@
 let renderCounter = 0;
 
 /** Clean text for Mermaid node compatibility */
-function sanitizeNode(text) {
-    return text
-        .replace(/[()[\]{}<>|&"'`#;:!?.,/\\*=+~^@]/g, '')
-        .replace(/-{2,}/g, ' ')
+function sanitizeNode(text, wrapLength = 25) {
+    // Rimuoviamo solo i caratteri che rompono strutturalmente il parser di Mermaid anche dentro le virgolette
+    let clean = text
+        .replace(/"/g, "'") // Trasforma virgolette doppie in singole
+        .replace(/\(/g, '（').replace(/\)/g, '）') // Usa parentesi tonde full-width per evitare confusione nel parser
+        .replace(/\[/g, '［').replace(/\]/g, '］') // Usa parentesi quadre full-width
         .replace(/\s+/g, ' ')
         .trim()
-        .substring(0, 45) || 'concetto';
+        .substring(0, 80) || 'concetto';
+        
+    if (clean.length > wrapLength) {
+        const words = clean.split(' ');
+        let lines = [];
+        let currentLine = '';
+        for (const word of words) {
+            if ((currentLine + word).length > wrapLength) {
+                if (currentLine) lines.push(currentLine.trim());
+                currentLine = word + ' ';
+            } else {
+                currentLine += word + ' ';
+            }
+        }
+        if (currentLine) lines.push(currentLine.trim());
+        return lines.join('<br/>');
+    }
+    return clean;
 }
 
 function capitalize(str) {
@@ -21,32 +40,29 @@ function capitalize(str) {
 
 /** Build Mermaid mindmap code from topic data */
 function buildMindmap(title, clusters) {
-    const cleanTitle = sanitizeNode(title);
-    let code = `flowchart LR\n  root["${cleanTitle}"]`;
+    const cleanTitle = sanitizeNode(title, 30);
+    // Rimuoviamo le virgolette perché Mermaid Mindmap le visualizza letteralmente nelle caselle.
+    // La sicurezza è ora garantita dalla conversione dei caratteri speciali in sanitizeNode.
+    let code = `mindmap\n  root(${cleanTitle})`;
 
     if (!clusters || clusters.length === 0) {
-        code += '\n  root --> no_data["Nessun concetto estratto"]';
+        code += '\n    Nessun concetto estratto';
         return code;
     }
 
-    let hubIndex = 0;
-    for (const cluster of clusters.slice(0, 8)) {
-        const hubName = sanitizeNode(capitalize(cluster.hub));
-        const hubId = `hub_${hubIndex}`;
-        code += `\n  root --> ${hubId}["${hubName}"]`;
+    for (const cluster of clusters.slice(0, 15)) {
+        let hubName = sanitizeNode(capitalize(cluster.hub), 25);
+        if (!hubName) hubName = "Concetto";
+        code += `\n    (${hubName})`;
 
         if (Array.isArray(cluster.children)) {
-            let childIndex = 0;
-            for (const child of cluster.children.slice(0, 6)) {
-                const childName = sanitizeNode(capitalize(child));
-                if (childName.toLowerCase() !== hubName.toLowerCase()) {
-                    const childId = `child_${hubIndex}_${childIndex}`;
-                    code += `\n  ${hubId} --> ${childId}["${childName}"]`;
+            for (const child of cluster.children.slice(0, 10)) {
+                let childName = sanitizeNode(capitalize(child), 35);
+                if (childName && childName.toLowerCase() !== hubName.toLowerCase()) {
+                    code += `\n      ${childName}`;
                 }
-                childIndex++;
             }
         }
-        hubIndex++;
     }
 
     return code;

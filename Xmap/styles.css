@@ -281,18 +281,59 @@ body::before {
 
 .text-area {
     width: 100%;
-    min-height: 130px;
-    background: var(--bg-glass);
-    border: 1px solid var(--border-glass);
-    border-radius: var(--radius-sm);
-    padding: 18px;
+    min-height: 120px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 16px;
     color: var(--text-primary);
-    font-family: 'Inter', sans-serif;
-    font-size: 0.92rem;
-    line-height: 1.6;
+    font-size: 14px;
     resize: vertical;
-    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    transition: all 0.2s ease;
+}
+
+.text-area:focus {
     outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.1);
+}
+
+.text-input {
+    width: 100%;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    color: var(--text-primary);
+    font-size: 16px;
+    transition: all 0.2s ease;
+}
+
+.text-input:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.1);
+}
+
+.query-section {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 30px;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+.success-badge {
+    display: inline-block;
+    background: rgba(46, 160, 67, 0.1);
+    color: #3fb950;
+    border: 1px solid rgba(46, 160, 67, 0.4);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 20px;
 }
 
 .text-area:focus {
@@ -513,6 +554,14 @@ body::before {
 .map-section-body svg {
     max-width: 100%;
     height: auto;
+}
+
+/* Thinner branches for Mermaid mindmaps */
+.map-section-body svg path.mindmap-edges,
+.map-section-body svg .edge,
+.map-section-body svg .edge-thickness-normal,
+.map-section-body svg .edge-thickness-thick {
+    stroke-width: 1px !important;
 }
 
 /* Mermaid fallback */
@@ -879,67 +928,6 @@ body::before {
    PRINT MODE (for PDF export & Ctrl+P)
    ===================================================== */
 
-/* Class applied temporarily during PDF capture */
-.print-mode {
-    background: #ffffff !important;
-    color: #1a1a1a !important;
-}
-
-.print-mode .map-section {
-    background: #ffffff !important;
-    border: 2px solid #d1d5db !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-    page-break-inside: avoid;
-    page-break-after: always;
-    break-after: page;
-    margin-top: 20px;
-}
-
-.print-mode .map-section-header {
-    background: #f3f4f6 !important;
-    border-bottom: 2px solid #d1d5db !important;
-}
-
-.print-mode .map-section-number {
-    background: #4f46e5 !important;
-}
-
-.print-mode .map-section-title {
-    color: #111827 !important;
-}
-
-.print-mode .map-section-body {
-    background: #ffffff !important;
-    padding: 0 !important;
-}
-
-.print-mode .map-section-body svg {
-    max-width: 100% !important;
-    max-height: 18cm !important; /* Perfect for landscape A4 height */
-    width: 100% !important;
-    height: auto !important;
-    object-fit: contain !important;
-    display: block;
-    margin: 0 auto;
-}
-
-.print-mode .map-section-body svg text {
-    fill: #000 !important;
-    font-family: 'Inter', sans-serif !important;
-}
-
-.print-mode .map-section-body svg path {
-    stroke: #333 !important;
-    stroke-width: 2px !important;
-}
-
-.print-mode .map-section-actions,
-.print-mode .tree-editor {
-    display: none !important;
-}
 
 /* Native browser print */
 @media print {

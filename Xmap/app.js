@@ -59,6 +59,8 @@ fileInput.addEventListener('change', (e) => {
 // =====================================================
 // FILE HANDLING
 // =====================================================
+let currentDocumentText = "";
+
 async function handleFile(file) {
     hideError();
     setStatus(`Lettura di "${file.name}"...`, 5);
@@ -76,7 +78,10 @@ async function handleFile(file) {
             return;
         }
 
-        processText(text);
+        // Salva in memoria e mostra il pannello query
+        currentDocumentText = text;
+        showQueryPanel();
+        hideStatus();
     } catch (err) {
         console.error('File error:', err);
         showError(`Errore lettura file: ${err.message}`);
@@ -91,78 +96,35 @@ function handleTextInput() {
         return;
     }
     hideError();
-    processText(text);
+    currentDocumentText = text;
+    showQueryPanel();
 }
 
-function splitTextByTitles(fullText, titles) {
-    if (!titles || titles.length === 0) {
-        return chunkLargeText(fullText);
-    }
-    
-    let chapters = [];
-    let currentIndex = 0;
-    
-    for (let i = 0; i < titles.length; i++) {
-        const title = titles[i];
-        // Trova la posizione del titolo partendo dalla posizione corrente
-        // Usiamo un match case-insensitive semplice
-        const titleIdx = fullText.toLowerCase().indexOf(title.toLowerCase(), currentIndex);
-        
-        if (titleIdx === -1) {
-            // Se non lo trova, proseguiamo al prossimo
-            continue;
-        }
-        
-        // Se c'è un capitolo precedente in sospeso, chiudilo
-        if (i > 0 && chapters.length > 0) {
-            chapters[chapters.length - 1].content = fullText.substring(currentIndex, titleIdx).trim();
-        } else if (titleIdx > 100) {
-            // Se c'è tanto testo prima del primissimo titolo, salviamolo come Introduzione
-            chapters.push({
-                title: "Introduzione",
-                content: fullText.substring(0, titleIdx).trim()
-            });
-        }
-        
-        chapters.push({
-            title: title,
-            content: "" // verrà riempito alla prossima iterazione o alla fine
-        });
-        
-        currentIndex = titleIdx + title.length;
-    }
-    
-    // Riempi il contenuto dell'ultimo capitolo
-    if (chapters.length > 0 && currentIndex < fullText.length) {
-        chapters[chapters.length - 1].content = fullText.substring(currentIndex).trim();
-    }
-    
-    // Pulisci capitoli vuoti e splitta quelli immensi
-    let finalChapters = [];
-    for (const ch of chapters) {
-        if (ch.content.length > 50) {
-            if (ch.content.length > 8000) {
-                finalChapters.push(...chunkLargeText(ch.content, ch.title));
-            } else {
-                finalChapters.push(ch);
-            }
-        }
-    }
-    
-    if (finalChapters.length === 0) return chunkLargeText(fullText);
-    return finalChapters;
+function showQueryPanel() {
+    document.getElementById('dropZone').style.display = 'none';
+    document.getElementById('textInputSection').style.display = 'none';
+    document.getElementById('querySection').style.display = 'block';
 }
 
-function chunkLargeText(text, baseTitle = "Sezione") {
-    const chunkSize = 6000;
-    const subChapters = [];
-    for (let i = 0; i < text.length; i += chunkSize) {
-        subChapters.push({
-            title: `${baseTitle} ${Math.floor(i / chunkSize) + 1}`,
-            content: text.substring(i, i + chunkSize)
-        });
+function clearAll() {
+    currentDocumentText = "";
+    document.getElementById('dropZone').style.display = 'flex';
+    document.getElementById('textInputSection').style.display = 'block';
+    document.getElementById('querySection').style.display = 'none';
+    document.getElementById('topicQueryInput').value = "";
+    document.getElementById('output-container').innerHTML = "";
+    document.getElementById('resultsActions').classList.remove('visible');
+    document.getElementById('statsBar').classList.remove('visible');
+}
+
+async function generateMapFromQuery() {
+    const query = document.getElementById('topicQueryInput').value.trim();
+    if (!query) {
+        showError("Inserisci un argomento per generare la mappa.");
+        return;
     }
-    return subChapters;
+    hideError();
+    processText(currentDocumentText, query);
 }
 
 // =====================================================
@@ -189,54 +151,26 @@ async function extractTextFromPDF(file) {
 // =====================================================
 // MAIN PROCESSING PIPELINE
 // =====================================================
-async function processText(text) {
+async function processText(text, query) {
     const startTime = performance.now();
     outputContainer.innerHTML = '';
     resultsActions.classList.remove('visible');
     document.getElementById('statsBar').classList.remove('visible');
-    generateBtn.disabled = true;
+    document.getElementById('generateBtn').disabled = true;
 
     try {
-        // --- STEP 1: RICONOSCIMENTO CAPITOLI CON AI ---
-        setStatus(`Fase 1/2: L'AI sta leggendo e deducendo i capitoli dal testo...`, 15);
-        let extractedTitles = [];
-        try {
-            extractedTitles = await extractChaptersWithAI(text);
-        } catch (err) {
-            console.warn("Estrazione AI fallita, procedo con chunking base", err);
-        }
+        setStatus(`Analisi AI sul tema: "${query}" (${currentMode === 'tecnico' ? '🔬' : '📚'})...`, 25);
         
-        // --- TAGLIO DEL TESTO ---
-        const chapters = splitTextByTitles(text, extractedTitles);
-        
-        // --- STEP 2: GENERAZIONE MAPPE A BLOCCHI ---
         let allTopics = [];
-        const batchSize = 3;
-        
-        for (let i = 0; i < chapters.length; i += batchSize) {
-            const batch = chapters.slice(i, i + batchSize);
-            const startIdx = i + 1;
-            const endIdx = Math.min(i + batchSize, chapters.length);
-            
-            setStatus(`Analisi AI capitoli ${startIdx}-${endIdx} di ${chapters.length} (${currentMode === 'tecnico' ? '🔬' : '📚'})...`, 15 + Math.round((i / chapters.length) * 30));
-            
-            try {
-                const batchTopics = await generateWithAI(batch, currentMode);
-                allTopics.push(...batchTopics);
-            } catch (e) {
-                console.error("Errore AI batch:", e);
-                showError(`Errore AI durante capitoli ${startIdx}-${endIdx}: ${e.message}. Riprova tra qualche secondo.`);
-                if (allTopics.length === 0) {
-                    hideStatus();
-                    generateBtn.disabled = false;
-                    return;
-                }
-                break;
-            }
-            
-            if (i + batchSize < chapters.length) {
-                await new Promise(r => setTimeout(r, 4000)); // Rate limit mitigation
-            }
+        try {
+            const topicMap = await generateWithAI(text, query, currentMode);
+            allTopics.push(...topicMap);
+        } catch (e) {
+            console.error("Errore AI:", e);
+            showError(`Errore AI: ${e.message}. Riprova tra qualche secondo.`);
+            hideStatus();
+            document.getElementById('generateBtn').disabled = false;
+            return;
         }
 
         const topics = allTopics;
@@ -330,33 +264,122 @@ async function processText(text) {
 // =====================================================
 // PDF DOWNLOAD
 // =====================================================
-function downloadAllMaps() {
-    const element = document.getElementById('output-container');
-    if (!element || element.children.length === 0) return;
-
-    // Apply print-mode class for white backgrounds
-    element.classList.add('print-mode');
-
-    // Small delay to let CSS apply
-    setTimeout(() => {
-        html2pdf().from(element).set({
-            margin: [12, 10, 12, 10],
-            filename: 'xmap_mappe_concettuali.pdf',
-            image: { type: 'png', quality: 1 },
-            html2canvas: {
-                scale: 2,
-                backgroundColor: '#ffffff',
-                useCORS: true,
-                logging: false
-            },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-            pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-        }).save().then(() => {
-            element.classList.remove('print-mode');
-        }).catch(() => {
-            element.classList.remove('print-mode');
+function svgToImage(svgElement) {
+    return new Promise((resolve, reject) => {
+        const clonedSvg = svgElement.cloneNode(true);
+        if (!clonedSvg.getAttribute('xmlns')) {
+            clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        }
+        
+        const fontStyle = document.createElement('style');
+        fontStyle.textContent = `
+            * { font-family: 'Inter', sans-serif !important; }
+            .mindmap-edges path { stroke-width: 1px !important; }
+            .edge { stroke-width: 1px !important; }
+            .edge-thickness-normal { stroke-width: 1px !important; }
+            .edge-thickness-thick { stroke-width: 1.5px !important; }
+        `;
+        clonedSvg.prepend(fontStyle);
+        
+        // Copia gli stili globali di Mermaid (colori rami e sfondi) dentro l'SVG
+        // altrimenti andranno persi quando convertito in immagine nativa.
+        document.querySelectorAll('style[id^="mermaid"]').forEach(styleNode => {
+            clonedSvg.prepend(styleNode.cloneNode(true));
         });
-    }, 100);
+
+        const svgData = new XMLSerializer().serializeToString(clonedSvg);
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        
+        const scale = 3;
+        const bbox = svgElement.getBoundingClientRect();
+        let width = bbox.width || 1000;
+        let height = bbox.height || 600;
+        
+        if (clonedSvg.getAttribute('viewBox')) {
+            const vb = clonedSvg.getAttribute('viewBox').split(' ');
+            if (vb.length === 4) {
+                width = parseFloat(vb[2]);
+                height = parseFloat(vb[3]);
+            }
+        }
+        
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        
+        const img = new Image();
+        img.onload = function() {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, width * scale, height * scale);
+            resolve(canvas.toDataURL("image/jpeg", 1.0));
+        };
+        img.onerror = reject;
+        img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svgData)));
+    });
+}
+
+async function downloadAllMaps() {
+    const sections = document.querySelectorAll('.map-section');
+    if (!sections.length) return;
+
+    setStatus('Generazione PDF nativo in corso...', 10);
+    
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const pageWidth = 297;
+        const pageHeight = 210;
+
+        for (let i = 0; i < sections.length; i++) {
+            if (i > 0) pdf.addPage();
+            
+            setStatus(`Esportazione mappa ${i+1}/${sections.length}...`, 10 + (i / sections.length) * 80);
+            
+            const section = sections[i];
+            const titleElement = section.querySelector('.map-section-title');
+            const svgElement = section.querySelector('svg');
+            
+            if (!svgElement) continue;
+
+            const imgData = await svgToImage(svgElement);
+            
+            const imgProps = pdf.getImageProperties(imgData);
+            const ratio = imgProps.width / imgProps.height;
+            
+            let startY = 22;
+            if (titleElement) {
+                pdf.setFont("helvetica", "bold");
+                pdf.setFontSize(18);
+                pdf.setTextColor(30, 30, 30);
+                const titleText = `${i + 1}. ${titleElement.textContent}`;
+                pdf.text(titleText, 15, startY);
+                startY += 10;
+            }
+
+            let finalWidth = pageWidth - 30;
+            let finalHeight = finalWidth / ratio;
+            
+            const maxImgHeight = pageHeight - startY - 15;
+            if (finalHeight > maxImgHeight) {
+                finalHeight = maxImgHeight;
+                finalWidth = finalHeight * ratio;
+            }
+            
+            const x = (pageWidth - finalWidth) / 2;
+            const y = startY;
+            
+            pdf.addImage(imgData, 'JPEG', x, y, finalWidth, finalHeight);
+        }
+        
+        pdf.save('xmap_mappe_concettuali.pdf');
+        setStatus('PDF completato!', 100);
+        setTimeout(() => hideStatus(), 2000);
+    } catch (err) {
+        console.error("PDF generation error:", err);
+        showError("Errore durante la creazione del PDF: " + err.message);
+        hideStatus();
+    }
 }
 
 // =====================================================

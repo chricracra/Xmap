@@ -8,38 +8,50 @@ const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemi
 // --- Prompt Templates per Modalità ---
 
 const PROMPTS = {
-    tecnico: (text) => `Sei un esperto di didattica scientifica. Analizza questo testo (diviso in capitoli segnalati con [CAPITOLO: titolo]) e crea mappe concettuali MOLTO DETTAGLIATE ed ESAUSTIVE. NON DEVI OMETTERE NULLA.
+    tecnico: (text, query) => `Sei un esperto di didattica scientifica. L'utente ti ha fornito un documento esteso e vuole creare delle mappe concettuali mirate ESCLUSIVAMENTE sul seguente argomento generale: "${query}".
 
 REGOLE:
-- DEVI creare ESATTAMENTE UNA mappa (un elemento nell'array) per OGNI capitolo fornito.
-- Usa il titolo del capitolo come 'title' (max 8 parole).
-- Per ogni capitolo: estrai 6-12 concetti hub (molto dettagliati)
-- Per ogni hub: 4-10 sotto-concetti o spiegazioni specifiche
-- Focus su: processi, definizioni, relazioni causa-effetto, classificazioni, formule, parametri, sistemi
-- Aggiungi definizioni e contesto per rendere la mappa completa (non solo un indice)
-- Usa mini-frasi (max 8-12 parole) per dare vero contesto e spiegare i collegamenti
+- Cerca nel documento tutte le informazioni relative a: "${query}".
+- Ignora tutto il resto del documento non pertinente.
+- Non creare un'unica mappa gigante. Suddividi l'argomento "${query}" in 3-5 sotto-argomenti logici (es. Introduzione, Componente A, Componente B).
+- Restituisci ESATTAMENTE un array contenente dalle 3 alle 5 mappe.
+- Usa il nome del sotto-argomento specifico come 'title'.
+- Per ogni mappa (sotto-argomento): estrai 4-8 concetti hub (molto dettagliati).
+- Per ogni hub: 3-6 sotto-concetti o spiegazioni specifiche.
+- Focus su: processi, definizioni, relazioni causa-effetto, classificazioni.
+- Aggiungi definizioni e contesto per rendere le mappe complete.
+- Usa mini-frasi (max 8-12 parole) per dare vero contesto e spiegare i collegamenti.
 
 Formato JSON array:
-[{"title":"...","clusters":[{"hub":"...","children":["...","..."]}]}]
+[
+  {"title":"Sotto-argomento 1","clusters":[{"hub":"...","children":["...","..."]}]},
+  {"title":"Sotto-argomento 2","clusters":[{"hub":"...","children":["...","..."]}]}
+]
 
-Testo:
+Testo del documento:
 ${text}`,
 
-    letterario: (text) => `Sei un esperto di analisi letteraria e umanistica. Analizza questo testo (diviso in capitoli segnalati con [CAPITOLO: titolo]) e crea mappe concettuali MOLTO DETTAGLIATE ed ESAUSTIVE. NON DEVI OMETTERE NULLA.
+    letterario: (text, query) => `Sei un esperto di analisi letteraria e umanistica. L'utente ti ha fornito un documento esteso e vuole creare delle mappe concettuali mirate ESCLUSIVAMENTE sul seguente argomento generale: "${query}".
 
 REGOLE:
-- DEVI creare ESATTAMENTE UNA mappa (un elemento nell'array) per OGNI capitolo fornito.
-- Usa il titolo del capitolo come 'title' (max 8 parole).
-- Per ogni capitolo: estrai 6-12 concetti hub (molto dettagliati)
-- Per ogni hub: 4-10 sotto-concetti o spiegazioni specifiche
-- Focus su: temi principali, personaggi, contesto, figure retoriche, analisi critica, definizioni complete
-- Aggiungi definizioni e contesto per rendere la mappa completa (non solo un indice vuoto)
-- Usa mini-frasi (max 8-12 parole) per dare vero contesto e spiegare i collegamenti
+- Cerca nel documento tutte le informazioni relative a: "${query}".
+- Ignora tutto il resto del documento non pertinente.
+- Non creare un'unica mappa gigante. Suddividi l'argomento "${query}" in 3-5 sotto-argomenti logici (es. Biografia, Temi Principali, Opere).
+- Restituisci ESATTAMENTE un array contenente dalle 3 alle 5 mappe.
+- Usa il nome del sotto-argomento specifico come 'title'.
+- Per ogni mappa (sotto-argomento): estrai 4-8 concetti hub (molto dettagliati).
+- Per ogni hub: 3-6 sotto-concetti o spiegazioni specifiche.
+- Focus su: temi principali, personaggi, contesto, figure retoriche.
+- Aggiungi definizioni e contesto per rendere le mappe complete.
+- Usa mini-frasi (max 8-12 parole) per dare vero contesto e spiegare i collegamenti.
 
 Formato JSON array:
-[{"title":"...","clusters":[{"hub":"...","children":["...","..."]}]}]
+[
+  {"title":"Sotto-argomento 1","clusters":[{"hub":"...","children":["...","..."]}]},
+  {"title":"Sotto-argomento 2","clusters":[{"hub":"...","children":["...","..."]}]}
+]
 
-Testo:
+Testo del documento:
 ${text}`
 };
 
@@ -99,16 +111,17 @@ async function callGemini(prompt, retries = 2) {
 }
 
 /**
- * Genera le mappe concettuali con AI elaborando un lotto di capitoli
- * @param {Array} chaptersBatch - Array di oggetti {title, content}
+ * Genera la mappa concettuale mirata
+ * @param {string} text - Testo intero del documento
+ * @param {string} query - Argomento richiesto dall'utente
  * @param {string} mode - 'tecnico' o 'letterario'
- * @returns {Array} - Array di topic con clusters
+ * @returns {Array} - Array di topic (un solo elemento in questo caso)
  */
-async function generateWithAI(chaptersBatch, mode) {
-    let formattedText = chaptersBatch.map(ch => `[CAPITOLO: ${ch.title}]\n${ch.content.substring(0, 10000)}`).join('\n\n---\n\n');
+async function generateWithAI(text, query, mode) {
+    const truncated = text.substring(0, 400000); // Fino a 400k caratteri
     
     const promptFn = PROMPTS[mode] || PROMPTS.tecnico;
-    const prompt = promptFn(formattedText);
+    const prompt = promptFn(truncated, query);
 
     const aiResult = await callGemini(prompt);
 
@@ -117,36 +130,10 @@ async function generateWithAI(chaptersBatch, mode) {
     }
 
     return aiResult.map(t => ({
-        title: t.title || "Argomento",
+        title: t.title || query,
         clusters: Array.isArray(t.clusters) ? t.clusters.map(c => ({
             hub: c.hub || "Concetto",
             children: Array.isArray(c.children) ? c.children : []
         })) : []
     }));
-}
-
-/**
- * Fase 1: Chiede all'AI di dedurre i capitoli leggendo l'intero testo.
- * Restituisce un array di stringhe (i titoli dei capitoli).
- */
-async function extractChaptersWithAI(text) {
-    const truncated = text.substring(0, 100000); // Pass a very large chunk for context
-    const prompt = `Sei un assistente per l'analisi del testo. Leggi questo intero documento e deduci quali sono i titoli dei capitoli o le sezioni principali.
-Nota la diversità rispetto al testo normale: cerca frasi che descrivono gli argomenti sottostanti e che spezzano logicamente il flusso.
-RESTITUISCI ESATTAMENTE E SOLO UN ARRAY JSON CONTENENTE I TITOLI ESATTI (come stringhe).
-Non inventare parole, copia esattamente il testo del titolo come compare nel documento originale.
-
-Esempio di output desiderato:
-["Introduzione", "Capitolo 1: Le basi", "Conclusioni"]
-
-Testo del documento:
-${truncated}`;
-
-    const aiResult = await callGemini(prompt);
-
-    if (!Array.isArray(aiResult) || typeof aiResult[0] !== 'string') {
-        throw new Error("Formato titoli estratti non valido");
-    }
-
-    return aiResult;
 }

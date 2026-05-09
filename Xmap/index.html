@@ -12,26 +12,21 @@
         import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
         mermaid.initialize({
             startOnLoad: false,
-            theme: 'base',
+            theme: 'default',
             themeVariables: {
-                primaryColor: 'transparent',
-                primaryTextColor: '#c9d1d9',
-                primaryBorderColor: '#30363d',
-                lineColor: '#4b5563',
                 fontFamily: 'Inter, sans-serif',
                 fontSize: '14px'
             },
-            flowchart: {
-                curve: 'basis',
-                nodeSpacing: 40,
-                rankSpacing: 50
+            mindmap: {
+                padding: 10,
+                maxNodeWidth: 160
             },
             securityLevel: 'loose'
         });
         window.mermaid = mermaid;
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 
 <body>
@@ -69,17 +64,31 @@
         </div>
 
         <!-- Text Input -->
-        <div class="text-input-section">
+        <div class="text-input-section" id="textInputSection">
             <div class="divider">oppure incolla testo</div>
             <textarea id="textInput" class="text-area"
                 placeholder="Incolla qui i tuoi appunti, riassunti o il testo da analizzare..."></textarea>
 
             <div class="btn-group">
-                <button id="generateBtn" class="btn btn-primary" onclick="handleTextInput()">
-                    ✨ Genera Mappe
+                <button class="btn btn-primary" onclick="handleTextInput()">
+                    📄 Carica Testo
+                </button>
+            </div>
+        </div>
+
+        <!-- Query Panel (Hidden by default) -->
+        <div class="query-section" id="querySection" style="display: none;">
+            <div class="success-badge">✅ Documento caricato in memoria</div>
+            <h2 style="margin-bottom: 15px; color: #c9d1d9;">Cosa vuoi studiare?</h2>
+            <p style="color: #8b949e; margin-bottom: 20px;">Inserisci l'argomento specifico che vuoi analizzare. L'AI genererà una mappa mentale dettagliata solo su questo tema, ignorando il resto del documento.</p>
+            <input type="text" id="topicQueryInput" class="text-input" placeholder="Es. La cellula animale, L'apparato cardiocircolatorio...">
+            
+            <div class="btn-group" style="margin-top: 20px;">
+                <button id="generateBtn" class="btn btn-primary" onclick="generateMapFromQuery()">
+                    ✨ Genera Mappa Mentale
                 </button>
                 <button class="btn btn-secondary" onclick="clearAll()">
-                    🗑️ Pulisci
+                    🗑️ Carica un altro file
                 </button>
             </div>
         </div>
@@ -128,7 +137,7 @@
         <div class="results-actions" id="resultsActions">
             <p>Le mappe sono state generate con successo.</p>
             <button class="btn btn-primary" onclick="downloadAllMaps()">
-                📥 Esporta PDF (A4)
+                📥 Scarica PDF
             </button>
         </div>
 
