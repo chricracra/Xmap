@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xmap — Concept Map Studio</title>
+    <meta name="description" content="Genera mappe concettuali dettagliate da PDF e appunti con AI generativa">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            themeVariables: {
+                fontFamily: 'Inter, sans-serif',
+                fontSize: '14px'
+            },
+            mindmap: {
+                padding: 10,
+                maxNodeWidth: 160
+            },
+            securityLevel: 'loose'
+        });
+        window.mermaid = mermaid;
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        <header class="header">
+            <div class="header-badge">
+                <span class="dot"></span>
+                AI-Powered — Gemini 2.5 Flash Lite
+            </div>
+            <h1>Xmap</h1>
+            <p>Carica un PDF o incolla i tuoi appunti per generare mappe concettuali.
+                Analisi <em>intelligente</em> con AI generativa.</p>
+        </header>
+
+        <!-- Mode Selector -->
+        <div class="mode-selector" id="modeSelector">
+            <button class="mode-btn active" data-mode="tecnico">
+                <span class="mode-icon">🔬</span>
+                <span class="mode-label">Tecnico / Scientifico</span>
+            </button>
+            <button class="mode-btn" data-mode="letterario">
+                <span class="mode-icon">📚</span>
+                <span class="mode-label">Letterario / Umanistico</span>
+            </button>
+        </div>
+
+        <!-- File Upload -->
+        <input type="file" id="fileInput" accept=".pdf,.txt,.jpg,.jpeg,.png,.webp" style="display:none" multiple>
+        <div class="drop-zone" id="dropZone">
+            <span class="drop-zone-icon">📄</span>
+            <div class="drop-zone-text">
+                Trascina qui il file oppure <strong>clicca per caricare</strong>
+            </div>
+            <div class="drop-zone-hint">Supporta PDF e file di testo (TXT)</div>
+        </div>
+
+        <!-- Text Input -->
+        <div class="text-input-section" id="textInputSection">
+            <div class="divider">oppure incolla testo</div>
+            <textarea id="textInput" class="text-area"
+                placeholder="Incolla qui i tuoi appunti, riassunti o il testo da analizzare..."></textarea>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="handleTextInput()">
+                    📄 Carica Testo
+                </button>
+            </div>
+        </div>
+
+        <!-- Query Panel (Hidden by default) -->
+        <div class="query-section" id="querySection" style="display: none;">
+            <div class="success-badge">✅ Documento caricato in memoria</div>
+            <h2 style="margin-bottom: 15px; color: #c9d1d9;">Cosa vuoi studiare?</h2>
+            <p style="color: #8b949e; margin-bottom: 20px;">Inserisci l'argomento specifico che vuoi analizzare. L'AI genererà una mappa mentale dettagliata solo su questo tema, ignorando il resto del documento.</p>
+            <input type="text" id="topicQueryInput" class="text-input" placeholder="Es. La cellula animale, L'apparato cardiocircolatorio...">
+            
+            <div class="btn-group" style="margin-top: 20px;">
+                <button id="generateBtn" class="btn btn-primary" onclick="generateMapFromQuery()">
+                    ✨ Genera Mappa Mentale
+                </button>
+                <button class="btn btn-secondary" onclick="clearAll()">
+                    🗑️ Carica un altro file
+                </button>
+            </div>
+        </div>
+
+        <!-- Status & Progress -->
+        <div class="status-bar" id="statusBar">
+            <div class="status-text" id="statusText">
+                <div class="spinner"></div>
+                Elaborazione in corso...
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+
+        <!-- Error Banner -->
+        <div class="error-banner" id="errorBanner">
+            <span>⚠️</span>
+            <span id="errorText">Si è verificato un errore durante l'elaborazione.</span>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-bar" id="statsBar">
+            <div class="stat-item">
+                <span class="stat-value" id="statWords">0</span>
+                <span class="stat-label">Parole</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="statTopics">0</span>
+                <span class="stat-label">Mappe generate</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="statKeywords">0</span>
+                <span class="stat-label">Concetti estratti</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="statTime">0ms</span>
+                <span class="stat-label">Tempo impiegato</span>
+            </div>
+        </div>
+
+        <!-- Output Maps Container -->
+        <div id="output-container"></div>
+
+        <!-- Download Actions -->
+        <div class="results-actions" id="resultsActions">
+            <p>Le mappe sono state generate con successo.</p>
+            <button class="btn btn-primary" onclick="downloadAllMaps()">
+                📥 Scarica PDF
+            </button>
+        </div>
+
+        <footer class="footer">
+            Xmap Concept Studio — Elaborazione 100% locale delle logiche (con Gemini AI in Cloud)
+        </footer>
+    </div>
+
+    <!-- Moduli JS dell'architettura multi-file -->
+    <script src="ai.js"></script>
+    <script src="renderer.js"></script>
+    <script src="editor.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
