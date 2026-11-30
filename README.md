@@ -14,7 +14,7 @@ Upload PDFs, text or photos of your notes, pick a topic, and Xmap generates 3–
 - Runs entirely in the browser
 
 ## Status
-The first version relied on a paid cloud AI API, which made it too expensive to keep running, so the AI module is currently disabled. I'm rebuilding Xmap as a fully free, open-source tool with an on-device pipeline (keyword extraction + a small local model) that suggests a draft map the student then edits.
+The first version relied on a cloud AI API. It stayed within the free limits while a few classmates used it, but it would have become too expensive to scale, and adding payments was too complex for a solo student, so the AI module is currently disabled. I'm rebuilding Xmap as a fully free, open-source tool with an on-device pipeline (keyword extraction + a small local model) that suggests a draft map the student then edits.
 
 ## Run locally
 Clone the repo and open `index.html` in a browser, or serve the folder with any static server.
