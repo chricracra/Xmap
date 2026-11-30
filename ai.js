@@ -2,7 +2,7 @@
 // AI.JS — Gemini API + Prompt Templates
 // =====================================================
 
-const API_KEY = "AIzaSyArhxDFmGeC4oWLXFRpzcBnSWEFV7r1o4g";
+const API_KEY = "";
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${API_KEY}`;
 
 // --- Prompt Templates per Modalità ---
